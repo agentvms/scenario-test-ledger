@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Scenario Dashboard</title>
+    <link rel="stylesheet" href="./dashboard.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="page-header">
+        <h1>Scenario Dashboard</h1>
+        <p class="hint">
+          Refresh data with:
+          <code>python3 scripts/build-scenarios-dashboard-data.py</code>
+        </p>
+        <button id="reload-data" type="button">Reload data</button>
+      </header>
+
+      <section id="summary" class="summary"></section>
+      <section id="scenarios" class="scenarios"></section>
+    </main>
+
+    <template id="scenario-template">
+      <article class="scenario-card">
+        <header class="scenario-header">
+          <div>
+            <h2 class="scenario-title"></h2>
+            <p class="scenario-meta"></p>
+          </div>
+          <span class="badge scenario-status"></span>
+        </header>
+
+        <section class="latest-run-container">
+          <h3>Latest run</h3>
+          <div class="latest-run"></div>
+        </section>
+
+        <details class="previous-runs-section">
+          <summary>Previous runs (<span class="previous-run-count"></span>)</summary>
+          <div class="runs previous-runs"></div>
+        </details>
+      </article>
+    </template>
+
+    <script type="module" src="./dashboard.js"></script>
+  </body>
+</html>
