@@ -1,0 +1,22 @@
+{
+  "name": "todo-list",
+  "version": "1.0.0",
+  "description": "Simple static todo app for testing `stl` scenario workflows.",
+  "main": "app.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "ledger:init": "stl --ledger .ledger/ledger.db init",
+    "dashboard:serve": "stl --ledger .ledger/ledger.db dashboard serve --watch --host 0.0.0.0 --port 4199",
+    "dashboard:build": "stl --ledger .ledger/ledger.db dashboard build --out .ledger/dashboard.json",
+    "dashboard:data:legacy": "python3 scripts/build-scenarios-dashboard-data.py"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@playwright/test": "^1.58.2"
+  }
+}
