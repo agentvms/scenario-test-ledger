@@ -1,0 +1,427 @@
+:root {
+  color-scheme: light dark;
+  font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}
+
+body {
+  margin: 0;
+  background: #0b1020;
+  color: #e7ecff;
+}
+
+.page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.page-header {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.page-header h1 {
+  margin: 0;
+}
+
+.hint {
+  margin: 0;
+  color: #b8c3e6;
+}
+
+button {
+  width: fit-content;
+  border: 1px solid #3d4a73;
+  background: #192443;
+  color: #e7ecff;
+  border-radius: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.summary {
+  margin: 12px 0 20px;
+  padding: 12px;
+  background: #111933;
+  border: 1px solid #2d3a61;
+  border-radius: 10px;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.summary-grid div {
+  background: #172144;
+  border: 1px solid #30416f;
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.scenarios {
+  display: grid;
+  gap: 14px;
+}
+
+.scenario-card {
+  background: #111933;
+  border: 1px solid #2d3a61;
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.latest-run-container {
+  margin-top: 10px;
+}
+
+.latest-run-container h3 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+  color: #c9d3ff;
+}
+
+.previous-runs-section {
+  margin-top: 10px;
+}
+
+.run-empty {
+  margin: 0;
+  color: #9fb0df;
+}
+
+.scenario-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.scenario-title {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+}
+
+.scenario-meta {
+  margin: 0;
+  color: #9fb0df;
+  font-size: 0.92rem;
+}
+
+.badge {
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.status-passing,
+.status-passed {
+  background: #133a1f;
+  color: #87f5ab;
+}
+
+.status-failing,
+.status-failed,
+.status-error {
+  background: #4a1a1a;
+  color: #ffb5b5;
+}
+
+.status-ready,
+.status-explored,
+.status-codified,
+.status-running,
+.status-exploring {
+  background: #2b3261;
+  color: #c9d3ff;
+}
+
+.runs {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.run {
+  background: #0d142c;
+  border: 1px solid #29375d;
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.run--featured {
+  border-color: #4660a2;
+  box-shadow: 0 0 0 1px rgba(89, 125, 219, 0.25) inset;
+}
+
+.run-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.run-meta {
+  margin: 6px 0 8px;
+  color: #9fb0df;
+  font-size: 0.9rem;
+}
+
+.logs {
+  display: grid;
+  gap: 8px;
+}
+
+pre {
+  margin: 8px 0 0;
+  max-height: 230px;
+  overflow: auto;
+  background: #050916;
+  border: 1px solid #243258;
+  border-radius: 6px;
+  padding: 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.evidence {
+  margin-top: 8px;
+  display: grid;
+  gap: 8px;
+}
+
+.evidence-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.evidence-item {
+  border: 1px solid #2a3a63;
+  border-radius: 8px;
+  padding: 6px;
+  background: #0a1024;
+  min-width: 180px;
+}
+
+.evidence-item img,
+.evidence-item video {
+  display: block;
+  max-width: 220px;
+  max-height: 140px;
+  margin-top: 6px;
+  border-radius: 4px;
+}
+
+.evidence-item--featured {
+  width: min(100%, 700px);
+}
+
+.evidence-media--featured {
+  width: 100%;
+  max-width: 700px !important;
+  max-height: 420px !important;
+  background: #000;
+}
+
+.evidence-meta {
+  margin-top: 4px;
+  color: #8da2d8;
+  font-size: 0.82rem;
+}
+
+.run-notes {
+  margin: 10px 0;
+  display: grid;
+  gap: 6px;
+}
+
+.run-notes-input {
+  width: 100%;
+  background: #070d1f;
+  border: 1px solid #2d3f6e;
+  color: #e7ecff;
+  border-radius: 6px;
+  padding: 8px;
+  resize: vertical;
+}
+
+.run-notes-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.run-notes-saved {
+  color: #90a4dc;
+  font-size: 0.84rem;
+}
+
+.video-annotator {
+  margin-top: 6px;
+  display: grid;
+  gap: 6px;
+}
+
+.video-stage {
+  position: relative;
+  width: min(100%, 420px);
+}
+
+.video-annotator--featured .video-stage {
+  width: min(100%, 700px);
+}
+
+.video-stage video {
+  width: 100%;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin-top: 0;
+  border-radius: 6px;
+  background: #000;
+}
+
+.annotation-canvas {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  cursor: crosshair;
+}
+
+.annotation-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.annotation-toolbar button {
+  padding: 6px 10px;
+}
+
+.annotation-toolbar .active {
+  border-color: #88a4ff;
+  box-shadow: 0 0 0 1px rgba(136, 164, 255, 0.25) inset;
+}
+
+.annotation-note-input {
+  min-width: 240px;
+  flex: 1;
+  border: 1px solid #2f4273;
+  border-radius: 6px;
+  background: #070d1f;
+  color: #e7ecff;
+  padding: 7px 8px;
+  min-height: 64px;
+  resize: vertical;
+  font: inherit;
+}
+
+.annotation-timeline {
+  margin-top: 0;
+}
+
+.annotation-rail {
+  position: relative;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid #324978;
+  background: #0a1126;
+}
+
+.annotation-marker {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  border: 1px solid #ffe08c;
+  background: #ffb020;
+  padding: 0;
+}
+
+.annotation-marker.active {
+  background: #ffd86d;
+  box-shadow: 0 0 0 2px rgba(255, 216, 109, 0.25);
+}
+
+.annotation-list {
+  margin-top: 2px;
+}
+
+.annotation-empty {
+  margin: 0;
+  color: #8ea1d8;
+  font-size: 0.84rem;
+}
+
+.annotation-list-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.annotation-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 8px;
+  border: 1px solid #2d3d6b;
+  border-radius: 6px;
+  padding: 6px 8px;
+  background: #081126;
+  font-size: 0.86rem;
+}
+
+.annotation-item.active {
+  border-color: #88a4ff;
+}
+
+.annotation-item-content {
+  display: grid;
+  gap: 6px;
+}
+
+.annotation-item-text {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.35;
+}
+
+.annotation-screenshot-preview {
+  display: block;
+  width: min(100%, 280px);
+  border-radius: 6px;
+  border: 1px solid #2f4273;
+  background: #000;
+}
+
+.annotation-item-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.annotation-item-actions button,
+.annotation-download-link {
+  padding: 4px 8px;
+  font-size: 0.8rem;
+  border: 1px solid #3d4a73;
+  background: #192443;
+  color: #e7ecff;
+  border-radius: 6px;
+  text-decoration: none;
+  text-align: center;
+}
+
+a {
+  color: #8dc7ff;
+}
