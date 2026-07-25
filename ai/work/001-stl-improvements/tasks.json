@@ -1,0 +1,479 @@
+{
+  "project": "scenario-test-ledger",
+  "sourcePlan": "ai/work/001-stl-improvements/001-plan.md",
+  "createdAt": "2026-02-24T23:44:31Z",
+  "status": "done",
+  "phases": [
+    {
+      "id": "phase-14",
+      "name": "Slow mode / Step delay",
+      "goal": "Add native run-level delay controls with CLI/env support and run metadata persistence.",
+      "tasks": [
+        {
+          "id": "P14-T1",
+          "title": "Add run CLI options and precedence for step delay",
+          "subtasks": [
+            "Add --step-delay-ms <ms> and --slow to stl run.",
+            "Read STL_STEP_DELAY_MS as fallback.",
+            "Apply precedence: explicit flag > --slow > env > default 0.",
+            "Emit stepDelayMs in --json output."
+          ],
+          "testCases": [
+            {
+              "id": "P14-T1-TEST1",
+              "description": "Slow preset is applied.",
+              "command": "stl run 1 --slow --json",
+              "expected": "JSON includes stepDelayMs=300 (or chosen preset)."
+            },
+            {
+              "id": "P14-T1-TEST2",
+              "description": "Explicit delay overrides slow preset.",
+              "command": "stl run 1 --slow --step-delay-ms 500 --json",
+              "expected": "JSON includes stepDelayMs=500."
+            },
+            {
+              "id": "P14-T1-TEST3",
+              "description": "Env fallback works when no flags are set.",
+              "command": "STL_STEP_DELAY_MS=700 stl run 1 --json",
+              "expected": "JSON includes stepDelayMs=700."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P14-T1-TEST1",
+              "status": "passed",
+              "notes": "Passed via `bun run src/cli.ts --ledger /tmp/stl-phase14.SDmNhP/.ledger/ledger.db run 1 --slow --no-evidence --json`; output contained `\"stepDelayMs\": 300`."
+            },
+            {
+              "id": "P14-T1-TEST2",
+              "status": "passed",
+              "notes": "Passed via `bun run src/cli.ts --ledger /tmp/stl-phase14.SDmNhP/.ledger/ledger.db run 1 --slow --step-delay-ms 500 --no-evidence --json`; explicit flag correctly overrode preset with `\"stepDelayMs\": 500`."
+            },
+            {
+              "id": "P14-T1-TEST3",
+              "status": "passed",
+              "notes": "Passed via `STL_STEP_DELAY_MS=700 bun run src/cli.ts --ledger /tmp/stl-phase14.SDmNhP/.ledger/ledger.db run 1 --no-evidence --json`; env fallback applied `\"stepDelayMs\": 700` when no flags were set."
+            }
+          ]
+        },
+        {
+          "id": "P14-T2",
+          "title": "Persist step delay on test_runs and expose in report",
+          "subtasks": [
+            "Add test_runs.step_delay_ms via migration.",
+            "Populate value during run inserts.",
+            "Expose value in report JSON/human output."
+          ],
+          "testCases": [
+            {
+              "id": "P14-T2-TEST1",
+              "description": "Run row stores applied step delay.",
+              "command": "sqlite3 .ledger/ledger.db \"select step_delay_ms from test_runs order by id desc limit 1;\"",
+              "expected": "Returns configured non-zero delay when used."
+            },
+            {
+              "id": "P14-T2-TEST2",
+              "description": "Report shows step delay metadata.",
+              "command": "stl report 1 --json",
+              "expected": "Latest run includes step_delay_ms field."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P14-T2-TEST1",
+              "status": "passed",
+              "notes": "Passed via `sqlite3 /tmp/stl-phase14.SDmNhP/.ledger/ledger.db \"select id,step_delay_ms from test_runs order by id desc limit 3;\"`; latest rows returned non-zero delay values (`700`)."
+            },
+            {
+              "id": "P14-T2-TEST2",
+              "status": "passed",
+              "notes": "Passed via `bun run src/cli.ts --ledger /tmp/stl-phase14.SDmNhP/.ledger/ledger.db report 1 --json`; run entries included `step_delay_ms`."
+            }
+          ]
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "phase-15",
+      "name": "Preflight checks + doctor",
+      "goal": "Detect common setup failures before retries and provide clear fixes.",
+      "tasks": [
+        {
+          "id": "P15-T1",
+          "title": "Add preflight checks before run attempts",
+          "subtasks": [
+            "Implement checks for @playwright/test, Chromium install, and optional app URL reachability.",
+            "Run preflight before first attempt.",
+            "Short-circuit retries on hard preflight failures.",
+            "Include preflight block in run output and --json."
+          ],
+          "testCases": [
+            {
+              "id": "P15-T1-TEST1",
+              "description": "Missing playwright dependency fails fast.",
+              "command": "(in repo without @playwright/test) stl run 1",
+              "expected": "Immediate preflight error with actionable install command; no retries consumed."
+            },
+            {
+              "id": "P15-T1-TEST2",
+              "description": "Valid setup passes preflight and proceeds to run.",
+              "command": "stl run 1 --json",
+              "expected": "JSON includes preflight.passed=true and run proceeds normally."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P15-T1-TEST1",
+              "status": "passed",
+              "notes": "Passed in repo without local node_modules dependency: `cd /tmp/stl-phase15-bad2.fw8kXo && bun run /home/ubuntu/repos/scenario-test-ledger/src/cli.ts run 1 --json` returned preflight hard-fail (`finalStatus=preflight_failed`), exit code 1, and `sqlite3 .ledger/ledger.db \"select count(*) from test_runs;\"` remained 0 (no retries consumed)."
+            },
+            {
+              "id": "P15-T1-TEST2",
+              "status": "passed",
+              "notes": "Passed with valid setup: `bun run src/cli.ts --ledger /tmp/stl-phase15-good.auw8kY/.ledger/ledger.db run 1 --no-evidence --json` included `preflight.passed=true` and run execution proceeded (`attempts=3`)."
+            }
+          ]
+        },
+        {
+          "id": "P15-T2",
+          "title": "Add doctor command",
+          "subtasks": [
+            "Create stl doctor run <codified-test-id> command.",
+            "Emit check list and remediation commands.",
+            "Support --json output mode."
+          ],
+          "testCases": [
+            {
+              "id": "P15-T2-TEST1",
+              "description": "Doctor command emits diagnostic checklist.",
+              "command": "stl doctor run 1",
+              "expected": "Output includes each check and pass/fail status."
+            },
+            {
+              "id": "P15-T2-TEST2",
+              "description": "Doctor JSON output is machine-readable.",
+              "command": "stl doctor run 1 --json",
+              "expected": "Valid JSON with checks[] and remediation[]."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P15-T2-TEST1",
+              "status": "passed",
+              "notes": "Passed via `cd /tmp/stl-phase15-bad2.fw8kXo && bun run /home/ubuntu/repos/scenario-test-ledger/src/cli.ts doctor run 1`; output listed each check with pass/fail markers plus remediation commands."
+            },
+            {
+              "id": "P15-T2-TEST2",
+              "status": "passed",
+              "notes": "Passed via `cd /tmp/stl-phase15-bad2.fw8kXo && bun run /home/ubuntu/repos/scenario-test-ledger/src/cli.ts doctor run 1 --json`; payload included machine-readable `preflight.checks[]` and `preflight.remediation[]`."
+            }
+          ]
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "phase-16",
+      "name": "Evidence discoverability + VNC run details",
+      "goal": "Expose key evidence and VNC connection details directly in run/report output.",
+      "tasks": [
+        {
+          "id": "P16-T1",
+          "title": "Add run-level evidence summaries in report",
+          "subtasks": [
+            "Group evidence rows by run.",
+            "Add screenshot/video counts and representative file paths.",
+            "Include grouped summary in text and JSON modes."
+          ],
+          "testCases": [
+            {
+              "id": "P16-T1-TEST1",
+              "description": "Human report includes per-run evidence summary.",
+              "command": "stl report 1",
+              "expected": "Run sections include screenshots/videos counts and paths."
+            },
+            {
+              "id": "P16-T1-TEST2",
+              "description": "Report JSON includes grouped evidence by run.",
+              "command": "stl report 1 --json",
+              "expected": "JSON contains runEvidenceSummary keyed by run id or equivalent."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P16-T1-TEST1",
+              "status": "passed",
+              "notes": "Passed via `bun run src/cli.ts --ledger /tmp/stl-phase16-report.Qp3ywB/.ledger/ledger.db report 1`; each run block now prints `Evidence: screenshots=<n> videos=<n>` plus representative screenshot/video paths."
+            },
+            {
+              "id": "P16-T1-TEST2",
+              "status": "passed",
+              "notes": "Passed via `bun run src/cli.ts --ledger /tmp/stl-phase16-report.Qp3ywB/.ledger/ledger.db report 1 --json`; payload includes grouped structures `runEvidenceSummary` and `runEvidenceByRunId` keyed by run id."
+            }
+          ]
+        },
+        {
+          "id": "P16-T2",
+          "title": "Surface VNC connection details in stl run output",
+          "subtasks": [
+            "Include display/ports/noVNC URL in run output when --vnc is used.",
+            "Include cleanup hint (stl vnc stop <id>).",
+            "Mirror details in run --json output under vnc object."
+          ],
+          "testCases": [
+            {
+              "id": "P16-T2-TEST1",
+              "description": "Run with VNC prints connection details.",
+              "command": "stl run 1 --vnc",
+              "expected": "Output includes display, port values, and noVNC URL."
+            },
+            {
+              "id": "P16-T2-TEST2",
+              "description": "Run with VNC JSON includes structured details.",
+              "command": "stl run 1 --vnc --json",
+              "expected": "JSON includes vnc.sessionId/displayNumber/vncPort/wsPort/novncPort/novncUrl."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P16-T2-TEST1",
+              "status": "passed",
+              "notes": "Passed via `bun run src/cli.ts --ledger /tmp/stl-phase16-vnc.s4BGr1/.ledger/ledger.db run 1 --vnc --no-evidence`; output included display, VNC/WS/noVNC ports, noVNC URL, and cleanup hint."
+            },
+            {
+              "id": "P16-T2-TEST2",
+              "status": "passed",
+              "notes": "Passed via `bun run src/cli.ts --ledger /tmp/stl-phase16-vnc.s4BGr1/.ledger/ledger.db run 1 --vnc --no-evidence --json`; JSON contains `vnc.sessionId/displayNumber/vncPort/wsPort/novncPort/novncUrl`."
+            }
+          ]
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "phase-17",
+      "name": "Dashboard build + serve",
+      "goal": "Add first-party dashboard export and serving commands.",
+      "tasks": [
+        {
+          "id": "P17-T1",
+          "title": "Implement dashboard data exporter",
+          "subtasks": [
+            "Add stl dashboard build command.",
+            "Export scenario/run/log/evidence JSON from ledger.",
+            "Support output path override."
+          ],
+          "testCases": [
+            {
+              "id": "P17-T1-TEST1",
+              "description": "Dashboard build writes expected JSON.",
+              "command": "stl dashboard build --out /tmp/stl-dashboard.json",
+              "expected": "Output file exists and includes summary + scenarios arrays."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P17-T1-TEST1",
+              "status": "passed",
+              "notes": "Passed via `bun run src/cli.ts --ledger /tmp/stl-phase16-report.Qp3ywB/.ledger/ledger.db dashboard build --out /tmp/stl-dashboard-phase17.json`; output file exists and includes top-level `summary` object and `scenarios` array."
+            }
+          ]
+        },
+        {
+          "id": "P17-T2",
+          "title": "Implement dashboard serve command",
+          "subtasks": [
+            "Add stl dashboard serve command.",
+            "Serve static dashboard UI and generated data endpoint.",
+            "Add optional --watch auto-refresh behavior."
+          ],
+          "testCases": [
+            {
+              "id": "P17-T2-TEST1",
+              "description": "Dashboard server starts and serves UI.",
+              "command": "stl dashboard serve --port 4199",
+              "expected": "Browser can load dashboard at localhost:4199."
+            },
+            {
+              "id": "P17-T2-TEST2",
+              "description": "Watch mode updates data after runs.",
+              "command": "stl dashboard serve --watch",
+              "expected": "New run appears in UI without manual rebuild restart."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P17-T2-TEST1",
+              "status": "passed",
+              "notes": "Passed by starting `dashboard serve` on port 4199 and verifying `GET /` returns dashboard HTML plus `GET /data.json` returns dashboard JSON."
+            },
+            {
+              "id": "P17-T2-TEST2",
+              "status": "passed",
+              "notes": "Passed with `dashboard serve --watch` on port 4200: `summary.runs` increased from 2 to 3 in `/data.json` after inserting a new `test_runs` row without restarting server."
+            }
+          ]
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "phase-18",
+      "name": "Run notes + annotations persistence",
+      "goal": "Persist run notes and video annotations in ledger + filesystem with CLI and dashboard support.",
+      "tasks": [
+        {
+          "id": "P18-T1",
+          "title": "Add DB schema for notes and annotations",
+          "subtasks": [
+            "Create run_notes and run_annotations tables.",
+            "Add indexes for scenario_id/test_run_id/status.",
+            "Add migration and ensure backward compatibility."
+          ],
+          "testCases": [
+            {
+              "id": "P18-T1-TEST1",
+              "description": "New tables exist after migration.",
+              "command": "sqlite3 .ledger/ledger.db '.tables'",
+              "expected": "Includes run_notes and run_annotations."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P18-T1-TEST1",
+              "status": "passed",
+              "notes": "Passed via `bun run src/cli.ts --ledger /tmp/stl-phase18.6Xcb4r/.ledger/ledger.db init` followed by `sqlite3 /tmp/stl-phase18.6Xcb4r/.ledger/ledger.db '.tables'`; output includes both `run_notes` and `run_annotations`."
+            }
+          ]
+        },
+        {
+          "id": "P18-T2",
+          "title": "Implement notes CLI",
+          "subtasks": [
+            "Add stl notes add/list/resolve commands.",
+            "Support run-scoped notes and optional timestamp.",
+            "Provide --json list output."
+          ],
+          "testCases": [
+            {
+              "id": "P18-T2-TEST1",
+              "description": "Note add/list/resolve roundtrip works.",
+              "command": "stl notes add --run 1 --note 'flaky click' --time 4.2 && stl notes list --run 1 --json",
+              "expected": "New open note appears and can be resolved with stl notes resolve --note <id>."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P18-T2-TEST1",
+              "status": "passed",
+              "notes": "Passed roundtrip via `notes add/list/resolve`: `bun run src/cli.ts --ledger /tmp/stl-phase18.6Xcb4r/.ledger/ledger.db notes add --run 1 --note 'flaky click near save button' --time 4.2 --author qa --json`, `notes list --run 1 --json` showed open note, and `notes resolve --note 1 --json` marked it resolved."
+            }
+          ]
+        },
+        {
+          "id": "P18-T3",
+          "title": "Persist dashboard annotations via backend APIs",
+          "subtasks": [
+            "Add dashboard API endpoints for annotation CRUD.",
+            "Persist annotation screenshot files under .ledger/evidence/annotations/.",
+            "Replace localStorage-only writes with backend persistence in UI."
+          ],
+          "testCases": [
+            {
+              "id": "P18-T3-TEST1",
+              "description": "Saved annotation persists after page reload.",
+              "command": "Create annotation in dashboard, refresh page",
+              "expected": "Annotation marker, note text, and screenshot remain."
+            },
+            {
+              "id": "P18-T3-TEST2",
+              "description": "Annotation screenshot is written to disk.",
+              "command": "find .ledger/evidence/annotations -type f",
+              "expected": "PNG files exist with DB references in run_annotations."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P18-T3-TEST1",
+              "status": "passed",
+              "notes": "Passed via dashboard API/UI data path: started `dashboard serve --watch`, posted annotation to `POST /api/runs/1/annotations`, then fetched `/data.json`; run payload still contained annotation after refresh/reload fetch with persisted `noteText`, timestamp, and screenshot path."
+            },
+            {
+              "id": "P18-T3-TEST2",
+              "status": "passed",
+              "notes": "Passed via `find /tmp/stl-phase18.6Xcb4r/.ledger/evidence/annotations -type f` (PNG files created) and `sqlite3 /tmp/stl-phase18.6Xcb4r/.ledger/ledger.db \"select id,test_run_id,screenshot_path from run_annotations order by id;\"` (DB rows reference written PNGs)."
+            }
+          ]
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "phase-19",
+      "name": "Prompt/workflow notes handoff",
+      "goal": "Inject unresolved run notes/annotations into next agent prompts.",
+      "tasks": [
+        {
+          "id": "P19-T1",
+          "title": "Inject unresolved notes in workflow/explore/codify prompts",
+          "subtasks": [
+            "Load unresolved notes/annotations for target scenario/run context.",
+            "Append compact handoff section in prompt text outputs.",
+            "Expose unresolvedNotes in JSON outputs."
+          ],
+          "testCases": [
+            {
+              "id": "P19-T1-TEST1",
+              "description": "Workflow prompt includes unresolved notes.",
+              "command": "stl workflow prompt 1",
+              "expected": "Output contains 'Next run context' with unresolved notes/annotation timestamps."
+            },
+            {
+              "id": "P19-T1-TEST2",
+              "description": "Explore/Codify prompts include handoff context.",
+              "command": "stl explore start 1 && stl codify start <exploration-id>",
+              "expected": "Both prompts include unresolved guidance section."
+            },
+            {
+              "id": "P19-T1-TEST3",
+              "description": "JSON prompt output includes unresolvedNotes structure.",
+              "command": "stl workflow prompt 1 --json",
+              "expected": "Valid JSON contains unresolvedNotes array/object."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P19-T1-TEST1",
+              "status": "passed",
+              "notes": "Passed via `bun run src/cli.ts --ledger /tmp/stl-phase18.6Xcb4r/.ledger/ledger.db workflow prompt 1`; output includes `Next run context (unresolved notes + annotations)` with unresolved note/annotation entries and timestamps (e.g. note#3 at 6.4s, annotation#2 at 12.1s)."
+            },
+            {
+              "id": "P19-T1-TEST2",
+              "status": "passed",
+              "notes": "Passed via `explore start` + `codify start`: `bun run src/cli.ts --ledger /tmp/stl-phase18.6Xcb4r/.ledger/ledger.db explore start 1` and `bun run src/cli.ts --ledger /tmp/stl-phase18.6Xcb4r/.ledger/ledger.db codify start <exploration-id>`; both prompts include unresolved handoff section with persisted note/annotation context."
+            },
+            {
+              "id": "P19-T1-TEST3",
+              "status": "passed",
+              "notes": "Passed via `bun run src/cli.ts --ledger /tmp/stl-phase18.6Xcb4r/.ledger/ledger.db workflow prompt 1 --json`; JSON contains `unresolvedNotes` object with `notes[]` and `annotations[]` arrays."
+            }
+          ]
+        }
+      ],
+      "status": "done"
+    }
+  ]
+}

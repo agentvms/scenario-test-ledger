@@ -1,0 +1,29 @@
+{
+  "name": "scenario-test-ledger",
+  "version": "0.1.0",
+  "description": "Scenario test ledger CLI",
+  "type": "module",
+  "bin": {
+    "stl": "./dist/stl"
+  },
+  "scripts": {
+    "build": "bun build --compile --outfile dist/stl src/cli.ts",
+    "dev": "bun run src/cli.ts",
+    "test": "bun test src",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "commander": "^12.1.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "@types/bun": "latest",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "bun-types": "latest",
+    "typescript": "^5.7.3"
+  },
+  "private": true
+}
