@@ -1,16 +1,20 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { withDb } from "../db/client";
 import {
   addRunAnnotation,
   addRunNote,
+  addScenarioNote,
   listRunAnnotations,
   listRunNotes,
+  listScenarioNotes,
   resolveRunNote,
   softDeleteRunAnnotation,
   updateRunAnnotationScreenshotPath,
 } from "../notes/store";
 import { buildDashboardExport, type DashboardData } from "./export";
+import dashboardHtml from "./static/index.html";
+import scenarioHtml from "./static/scenario.html";
 
 export interface DashboardServerOptions {
   ledgerOverride?: string;
@@ -24,23 +28,6 @@ export interface DashboardServerHandle {
   port: number;
   url: string;
   stop: () => void;
-}
-
-const FALLBACK_INDEX_HTML = `<!doctype html><html><body><h1>STL Dashboard</h1><p>Dashboard assets missing.</p></body></html>`;
-const FALLBACK_CSS = "body{font-family:sans-serif;padding:16px;}";
-const FALLBACK_JS = "console.error('dashboard.js missing');";
-
-function readStaticAsset(fileName: string, fallback: string): string {
-  const assetPath = join(import.meta.dir, "static", fileName);
-  if (!existsSync(assetPath)) {
-    return fallback;
-  }
-
-  try {
-    return readFileSync(assetPath, "utf8");
-  } catch {
-    return fallback;
-  }
 }
 
 function jsonResponse(payload: unknown, status = 200): Response {
@@ -138,10 +125,6 @@ function resolveUnderLedger(ledgerRoot: string, relativePath: string): string | 
 }
 
 export function startDashboardServer(options: DashboardServerOptions): DashboardServerHandle {
-  const html = readStaticAsset("index.html", FALLBACK_INDEX_HTML);
-  const css = readStaticAsset("dashboard.css", FALLBACK_CSS);
-  const js = readStaticAsset("dashboard.js", FALLBACK_JS);
-
   const initialExport = buildDashboardExport({ ledgerOverride: options.ledgerOverride });
   const ledgerDir = resolve(initialExport.ledgerDir);
   let cachedData: DashboardData | null = initialExport.data;
@@ -163,32 +146,12 @@ export function startDashboardServer(options: DashboardServerOptions): Dashboard
   const server = Bun.serve({
     hostname: options.host,
     port: options.port,
+    routes: {
+      "/": dashboardHtml,
+      "/scenarios/:id": scenarioHtml,
+    },
     async fetch(req: Request): Promise<Response> {
       const url = new URL(req.url);
-
-      if (url.pathname === "/" || url.pathname === "/index.html") {
-        return new Response(html, {
-          headers: {
-            "content-type": "text/html; charset=utf-8",
-          },
-        });
-      }
-
-      if (url.pathname === "/dashboard.css") {
-        return new Response(css, {
-          headers: {
-            "content-type": "text/css; charset=utf-8",
-          },
-        });
-      }
-
-      if (url.pathname === "/dashboard.js") {
-        return new Response(js, {
-          headers: {
-            "content-type": "application/javascript; charset=utf-8",
-          },
-        });
-      }
 
       if (url.pathname === "/data.json") {
         const data = loadData();
@@ -242,6 +205,52 @@ export function startDashboardServer(options: DashboardServerOptions): Dashboard
           const note = withDb({ ledgerOverride: options.ledgerOverride, createIfMissing: false }, ({ db }) =>
             addRunNote(db, {
               runId,
+              noteText: noteTextRaw,
+              timestampSeconds,
+              author,
+            }),
+          );
+
+          invalidateDataCache();
+          return jsonResponse({ note }, 201);
+        }
+
+        return new Response("Method Not Allowed", { status: 405 });
+      }
+
+      // Scenario notes endpoint (scenario-level notes, not tied to a specific run)
+      const scenarioNotesMatch = /^\/api\/scenarios\/(\d+)\/notes$/.exec(url.pathname);
+      if (scenarioNotesMatch) {
+        const scenarioId = parsePositiveInteger(scenarioNotesMatch[1], "scenarioId");
+
+        if (req.method === "GET") {
+          const openOnly = ["1", "true", "yes"].includes(
+            (url.searchParams.get("openOnly") ?? "").toLowerCase(),
+          );
+
+          const notes = withDb({ ledgerOverride: options.ledgerOverride, createIfMissing: false }, ({ db }) =>
+            listScenarioNotes(db, { scenarioId, openOnly }),
+          );
+
+          return jsonResponse({ scenarioId, openOnly, notes });
+        }
+
+        if (req.method === "POST") {
+          const payload = await parseJsonBody(req);
+          const noteTextRaw = String(payload.noteText ?? "").trim();
+          if (!noteTextRaw) {
+            throw new Error("noteText is required.");
+          }
+
+          const timestampSeconds = parseOptionalNonNegativeNumber(
+            payload.timestampSeconds,
+            "timestampSeconds",
+          );
+          const author = payload.author === undefined ? undefined : String(payload.author ?? "");
+
+          const note = withDb({ ledgerOverride: options.ledgerOverride, createIfMissing: false }, ({ db }) =>
+            addScenarioNote(db, {
+              scenarioId,
               noteText: noteTextRaw,
               timestampSeconds,
               author,
@@ -401,7 +410,7 @@ export function startDashboardServer(options: DashboardServerOptions): Dashboard
 
   return {
     host: options.host,
-    port: server.port,
+    port: server.port as number,
     url: `http://${options.host}:${server.port}`,
     stop: () => {
       server.stop(true);

@@ -196,6 +196,17 @@ export interface DashboardData {
       createdAt: number;
       updatedAt: number;
     }>;
+    scenarioNotes: Array<{
+      id: number;
+      scenarioId: number;
+      testRunId: number | null;
+      timestampSeconds: number | null;
+      noteText: string;
+      status: "open" | "resolved";
+      author: string | null;
+      createdAt: number;
+      resolvedAt: number | null;
+    }>;
   }>;
 }
 
@@ -328,6 +339,10 @@ function loadDashboardData(db: Database): DashboardData {
     (row) => Number(row.test_run_id),
   );
   const annotationsByRun = groupByNumberKey(runAnnotations, (row) => row.test_run_id);
+  const scenarioNotesByScenario = groupByNumberKey(
+    runNotes.filter((note) => note.test_run_id === null),
+    (row) => row.scenario_id,
+  );
 
   const scenarioPayload = scenarios.map((scenario) => {
     const scenarioExplorations = (explorationsByScenario.get(scenario.id) ?? []).map((exploration) => ({
@@ -409,6 +424,18 @@ function loadDashboardData(db: Database): DashboardData {
       updatedAt: bug.updated_at,
     }));
 
+    const scenarioNotes = (scenarioNotesByScenario.get(scenario.id) ?? []).map((note) => ({
+      id: note.id,
+      scenarioId: note.scenario_id,
+      testRunId: note.test_run_id,
+      timestampSeconds: note.timestamp_seconds,
+      noteText: note.note_text,
+      status: note.status,
+      author: note.author,
+      createdAt: note.created_at,
+      resolvedAt: note.resolved_at,
+    }));
+
     return {
       id: scenario.id,
       slug: scenario.slug,
@@ -423,6 +450,7 @@ function loadDashboardData(db: Database): DashboardData {
       explorations: scenarioExplorations,
       codifiedTests: scenarioCodifiedTests,
       bugs: scenarioBugs,
+      scenarioNotes,
     };
   });
 

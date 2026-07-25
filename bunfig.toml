@@ -1,2 +1,7 @@
 [install]
 exact = false
+
+[test]
+coverage = false
+# Playwright uses .spec.ts, so we ignore those for bun test
+ignore = ["*.spec.ts"]

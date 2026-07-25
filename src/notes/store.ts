@@ -107,6 +107,16 @@ export function getRunScenarioId(db: Database, runId: number): number | null {
   return row.scenario_id;
 }
 
+export function scenarioExists(db: Database, scenarioId: number): boolean {
+  const row = db
+    .query<{ id: number }, [number]>(
+      "SELECT id FROM scenarios WHERE id = ? LIMIT 1",
+    )
+    .get(scenarioId);
+
+  return row !== null;
+}
+
 export function addRunNote(
   db: Database,
   input: {
@@ -130,6 +140,48 @@ export function addRunNote(
     .run(
       scenarioId,
       input.runId,
+      input.timestampSeconds ?? null,
+      input.noteText,
+      input.author?.trim() || null,
+    );
+
+  const row = db
+    .query<RunNoteRow, [number]>(
+      `SELECT id, scenario_id, test_run_id, timestamp_seconds, note_text, status, author, created_at, resolved_at
+       FROM run_notes
+       WHERE id = ?
+       LIMIT 1`,
+    )
+    .get(Number(insert.lastInsertRowid));
+
+  if (!row) {
+    throw new Error("Failed to load inserted note.");
+  }
+
+  return mapRunNote(row);
+}
+
+export function addScenarioNote(
+  db: Database,
+  input: {
+    scenarioId: number;
+    noteText: string;
+    timestampSeconds?: number;
+    author?: string;
+  },
+): RunNote {
+  if (!scenarioExists(db, input.scenarioId)) {
+    throw new Error(`Scenario not found: ${input.scenarioId}`);
+  }
+
+  const insert = db
+    .query(
+      `INSERT INTO run_notes
+        (scenario_id, test_run_id, timestamp_seconds, note_text, status, author, created_at)
+       VALUES (?, NULL, ?, ?, 'open', ?, unixepoch())`,
+    )
+    .run(
+      input.scenarioId,
       input.timestampSeconds ?? null,
       input.noteText,
       input.author?.trim() || null,
@@ -175,6 +227,34 @@ export function listRunNotes(
            ORDER BY id ASC`,
         )
         .all(input.runId);
+
+  return rows.map(mapRunNote);
+}
+
+export function listScenarioNotes(
+  db: Database,
+  input: {
+    scenarioId: number;
+    openOnly?: boolean;
+  },
+): RunNote[] {
+  const rows = input.openOnly
+    ? db
+        .query<RunNoteRow, [number]>(
+          `SELECT id, scenario_id, test_run_id, timestamp_seconds, note_text, status, author, created_at, resolved_at
+           FROM run_notes
+           WHERE scenario_id = ? AND test_run_id IS NULL AND status = 'open'
+           ORDER BY id ASC`,
+        )
+        .all(input.scenarioId)
+    : db
+        .query<RunNoteRow, [number]>(
+          `SELECT id, scenario_id, test_run_id, timestamp_seconds, note_text, status, author, created_at, resolved_at
+           FROM run_notes
+           WHERE scenario_id = ? AND test_run_id IS NULL
+           ORDER BY id ASC`,
+        )
+        .all(input.scenarioId);
 
   return rows.map(mapRunNote);
 }

@@ -4,17 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>STL Dashboard</title>
-    <link rel="stylesheet" href="/dashboard.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" />
+    <link rel="stylesheet" href="./dashboard.css" />
   </head>
   <body>
-    <header>
-      <h1>Scenario Test Ledger Dashboard</h1>
-      <p id="meta">Loading…</p>
-    </header>
-
-    <section id="summary" class="grid"></section>
-    <section id="scenarios"></section>
-
-    <script src="/dashboard.js"></script>
+    <div id="root"></div>
+    <script type="module" src="../frontend/dashboard.tsx"></script>
   </body>
 </html>
