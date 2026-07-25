@@ -1,0 +1,954 @@
+{
+  "project": "scenario-test-ledger",
+  "sourcePlan": "ai/work/001-initial.md",
+  "createdAt": "2026-02-24T14:53:16Z",
+  "status": "done",
+  "phases": [
+    {
+      "id": "phase-01",
+      "name": "Project Setup",
+      "goal": "Bootstrap Bun/TypeScript CLI project with expected structure and build pipeline.",
+      "tasks": [
+        {
+          "id": "P1-T1",
+          "title": "Scaffold repository structure and baseline config",
+          "subtasks": [
+            "Create src/, src/db, src/commands, src/prompts, src/playwright, src/vnc, scripts/, dist/.",
+            "Add package.json with name, bin mapping, build/dev scripts.",
+            "Add tsconfig.json and bunfig.toml.",
+            "Add placeholder src/cli.ts wired with commander program metadata."
+          ],
+          "testCases": [
+            {
+              "id": "P1-T1-TEST1",
+              "description": "Project contains all expected top-level files and folders.",
+              "command": "find . -maxdepth 3 | sort",
+              "expected": "All planned paths exist, including src/cli.ts, src/db/*, src/commands/*, scripts/install-vnc.sh, package.json, tsconfig.json, bunfig.toml."
+            },
+            {
+              "id": "P1-T1-TEST2",
+              "description": "Commander-based CLI help renders.",
+              "command": "bun run src/cli.ts --help",
+              "expected": "Displays stl usage text without runtime errors."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P1-T1-TEST1",
+              "status": "passed",
+              "notes": "Verified expected scaffold paths via `find . -maxdepth 3 | sort`."
+            },
+            {
+              "id": "P1-T1-TEST2",
+              "status": "blocked",
+              "notes": "Cannot execute `bun run src/cli.ts --help` because Bun is not installed in the execution environment."
+            }
+          ]
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "phase-02",
+      "name": "Database Layer",
+      "goal": "Implement SQLite schema, connection strategy, and migrations for .ledger/ledger.db.",
+      "tasks": [
+        {
+          "id": "P2-T1",
+          "title": "Define schema for all 8 tables",
+          "subtasks": [
+            "Implement CREATE TABLE statements in src/db/schema.ts for settings, scenarios, explorations, codified_tests, test_runs, evidence, bug_reports, vnc_sessions.",
+            "Define indexes where useful (status fields, foreign keys, slug).",
+            "Set default values and constraints per plan."
+          ],
+          "testCases": [
+            {
+              "id": "P2-T1-TEST1",
+              "description": "Migration creates all required tables.",
+              "command": "sqlite3 .ledger/ledger.db '.tables'",
+              "expected": "Outputs all required tables plus migration metadata table(s), if implemented."
+            },
+            {
+              "id": "P2-T1-TEST2",
+              "description": "Schema columns match expected names and defaults.",
+              "command": "sqlite3 .ledger/ledger.db '.schema scenarios'",
+              "expected": "Contains slug UNIQUE NOT NULL, status default draft, priority default medium, tags default []."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P2-T1-TEST1",
+              "status": "blocked",
+              "notes": "Cannot run `sqlite3` CLI checks in this environment (`sqlite3` not installed) and migration wiring is finalized in P2-T3/P3-T1."
+            },
+            {
+              "id": "P2-T1-TEST2",
+              "status": "passed",
+              "notes": "Verified `src/db/schema.ts` contains scenarios defaults/constraints for slug, status=draft, priority=medium, tags=[]."
+            }
+          ]
+        },
+        {
+          "id": "P2-T2",
+          "title": "Implement DB client with upward ledger discovery",
+          "subtasks": [
+            "In src/db/client.ts, walk up directories to find .ledger/ledger.db like git root discovery.",
+            "Support --ledger override path.",
+            "Return helpful error if ledger missing."
+          ],
+          "testCases": [
+            {
+              "id": "P2-T2-TEST1",
+              "description": "CLI finds ledger from nested child directory.",
+              "command": "mkdir -p /tmp/repo/a/b && cd /tmp/repo && stl init && cd /tmp/repo/a/b && stl scenario list",
+              "expected": "Command succeeds and uses /tmp/repo/.ledger/ledger.db."
+            },
+            {
+              "id": "P2-T2-TEST2",
+              "description": "Ledger override path is honored.",
+              "command": "stl --ledger /tmp/custom-ledger.db scenario list",
+              "expected": "Reads/writes the explicitly provided path."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P2-T2-TEST1",
+              "status": "blocked",
+              "notes": "Requires runnable `stl` command; Bun runtime is unavailable in environment."
+            },
+            {
+              "id": "P2-T2-TEST2",
+              "status": "blocked",
+              "notes": "Requires runnable `stl --ledger ...`; Bun runtime is unavailable in environment."
+            }
+          ]
+        },
+        {
+          "id": "P2-T3",
+          "title": "Implement versioned migration runner",
+          "subtasks": [
+            "Create src/db/migrations.ts with deterministic ordered migrations.",
+            "Track applied migrations in a migrations table.",
+            "Ensure migrations are idempotent and rerunnable."
+          ],
+          "testCases": [
+            {
+              "id": "P2-T3-TEST1",
+              "description": "Re-running migrations does not duplicate schema or fail.",
+              "command": "stl init && stl init",
+              "expected": "Second run exits cleanly and reports ledger already initialized/up to date."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P2-T3-TEST1",
+              "status": "blocked",
+              "notes": "`stl init && stl init` runtime verification blocked because Bun/runtime wiring not executable in this environment."
+            }
+          ]
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "phase-03",
+      "name": "Ledger Initialization",
+      "goal": "Implement stl init command and default settings bootstrap.",
+      "tasks": [
+        {
+          "id": "P3-T1",
+          "title": "Implement stl init",
+          "subtasks": [
+            "Create .ledger directory and ledger.db.",
+            "Run migrations.",
+            "Seed default settings: vnc_enabled=0, base_display=99, evidence_enabled=1."
+          ],
+          "testCases": [
+            {
+              "id": "P3-T1-TEST1",
+              "description": "Init creates expected files.",
+              "command": "stl init && ls -la .ledger",
+              "expected": ".ledger/ledger.db exists."
+            },
+            {
+              "id": "P3-T1-TEST2",
+              "description": "Default settings are seeded.",
+              "command": "sqlite3 .ledger/ledger.db \"select key,value from settings order by key;\"",
+              "expected": "Returns base_display=99, evidence_enabled=1, vnc_enabled=0."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P3-T1-TEST1",
+              "status": "blocked",
+              "notes": "`stl init` runtime execution blocked because Bun runtime is unavailable."
+            },
+            {
+              "id": "P3-T1-TEST2",
+              "status": "blocked",
+              "notes": "Cannot inspect settings rows via sqlite3 CLI in this environment; logic implemented in `src/commands/init.ts`."
+            }
+          ]
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "phase-04",
+      "name": "Scenario Commands",
+      "goal": "Implement scenario creation and management workflow.",
+      "tasks": [
+        {
+          "id": "P4-T1",
+          "title": "Implement stl scenario generate prompt output",
+          "subtasks": [
+            "Create src/prompts/scenario-gen.ts.",
+            "Wire command handler to print JSON-contract prompt only (no LLM call)."
+          ],
+          "testCases": [
+            {
+              "id": "P4-T1-TEST1",
+              "description": "Generate command prints prompt contract.",
+              "command": "stl scenario generate",
+              "expected": "Output includes required JSON keys: slug, title, priority, tags, content."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P4-T1-TEST1",
+              "status": "blocked",
+              "notes": "`stl scenario generate` runtime execution blocked because Bun runtime is unavailable."
+            },
+            {
+              "id": "P4-T1-SOURCECHECK",
+              "status": "passed",
+              "notes": "Prompt template includes required keys slug/title/priority/tags/content."
+            }
+          ]
+        },
+        {
+          "id": "P4-T2",
+          "title": "Implement stl scenario add",
+          "subtasks": [
+            "Support --title, --content, --content-file, --slug, --priority, --tags, --source-prompt.",
+            "Support interactive editor mode when content is omitted.",
+            "Validate slug uniqueness and priority enum.",
+            "Persist tags as JSON array string."
+          ],
+          "testCases": [
+            {
+              "id": "P4-T2-TEST1",
+              "description": "Scenario can be added with flags.",
+              "command": "stl scenario add --title 'Login flow' --content 'Steps...' --slug login-flow --priority high --tags auth,smoke",
+              "expected": "Scenario is inserted with draft status and expected fields."
+            },
+            {
+              "id": "P4-T2-TEST2",
+              "description": "Duplicate slug is rejected.",
+              "command": "stl scenario add --title 'Dup' --content 'x' --slug login-flow",
+              "expected": "Returns validation or unique-constraint error with non-zero exit."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P4-T2-TEST1",
+              "status": "blocked",
+              "notes": "Runtime insert test requires Bun runtime; unavailable in environment."
+            },
+            {
+              "id": "P4-T2-TEST2",
+              "status": "blocked",
+              "notes": "Runtime duplicate slug test requires Bun runtime; unavailable in environment."
+            },
+            {
+              "id": "P4-T2-SOURCECHECK",
+              "status": "passed",
+              "notes": "Command includes required flags, editor fallback, priority validation, tags JSON persistence, and unique-slug handling."
+            }
+          ]
+        },
+        {
+          "id": "P4-T3",
+          "title": "Implement stl scenario list/get/set-status",
+          "subtasks": [
+            "List supports --status filter and --json output.",
+            "Get supports lookup by numeric id or slug and optional --json.",
+            "Set-status validates allowed status transitions or provides controlled override behavior."
+          ],
+          "testCases": [
+            {
+              "id": "P4-T3-TEST1",
+              "description": "List shows inserted scenarios.",
+              "command": "stl scenario list",
+              "expected": "Table output includes login-flow with draft status."
+            },
+            {
+              "id": "P4-T3-TEST2",
+              "description": "JSON list is machine-readable.",
+              "command": "stl scenario list --json",
+              "expected": "Valid JSON array with scenario objects."
+            },
+            {
+              "id": "P4-T3-TEST3",
+              "description": "Status update succeeds.",
+              "command": "stl scenario set-status 1 ready && stl scenario get 1",
+              "expected": "Scenario status is ready."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P4-T3-TEST1",
+              "status": "blocked",
+              "notes": "Runtime list command test blocked (Bun unavailable)."
+            },
+            {
+              "id": "P4-T3-TEST2",
+              "status": "blocked",
+              "notes": "Runtime JSON list test blocked (Bun unavailable)."
+            },
+            {
+              "id": "P4-T3-TEST3",
+              "status": "blocked",
+              "notes": "Runtime set-status/get verification blocked (Bun unavailable)."
+            },
+            {
+              "id": "P4-T3-SOURCECHECK",
+              "status": "passed",
+              "notes": "Implemented list/get/set-status with status filter and --json support."
+            }
+          ]
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "phase-05",
+      "name": "Explore Commands",
+      "goal": "Implement exploration attempt lifecycle and agent prompting.",
+      "tasks": [
+        {
+          "id": "P5-T1",
+          "title": "Implement stl explore start",
+          "subtasks": [
+            "Create exploration row with running/pending lifecycle metadata.",
+            "Set scenario status to exploring.",
+            "Print structured exploration prompt including scenario content and completion instructions."
+          ],
+          "testCases": [
+            {
+              "id": "P5-T1-TEST1",
+              "description": "Explore start creates exploration and prompt.",
+              "command": "stl explore start 1",
+              "expected": "Output includes exploration ID and instructions for stl explore complete."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P5-T1-TEST1",
+              "status": "blocked",
+              "notes": "Runtime command validation blocked (Bun unavailable)."
+            },
+            {
+              "id": "P5-T1-SOURCECHECK",
+              "status": "passed",
+              "notes": "Explore start inserts exploration row, updates scenario status, and prints completion prompt template."
+            }
+          ]
+        },
+        {
+          "id": "P5-T2",
+          "title": "Implement stl explore complete",
+          "subtasks": [
+            "Support status passed|failed.",
+            "Support notes/actions/dom from flags or files.",
+            "Persist error details on failure.",
+            "Update exploration completed_at and scenario status to explored or explore_failed."
+          ],
+          "testCases": [
+            {
+              "id": "P5-T2-TEST1",
+              "description": "Passed exploration is persisted.",
+              "command": "stl explore complete 1 --status passed --notes 'ok' --actions '[{\"step\":1,\"type\":\"navigate\",\"url\":\"http://localhost:3000\",\"description\":\"Open app\"}]' --dom '[{\"purpose\":\"Login button\",\"selector\":\"#login-btn\",\"attributes\":{\"id\":\"login-btn\"}}]'",
+              "expected": "Exploration status=passed and scenario status=explored."
+            },
+            {
+              "id": "P5-T2-TEST2",
+              "description": "Failed exploration records error details.",
+              "command": "stl explore complete 2 --status failed --error 'Timeout waiting for dashboard'",
+              "expected": "Exploration status=failed and scenario status=explore_failed."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P5-T2-TEST1",
+              "status": "blocked",
+              "notes": "Runtime passed-flow check blocked (Bun unavailable)."
+            },
+            {
+              "id": "P5-T2-TEST2",
+              "status": "blocked",
+              "notes": "Runtime failed-flow check blocked (Bun unavailable)."
+            },
+            {
+              "id": "P5-T2-SOURCECHECK",
+              "status": "passed",
+              "notes": "Complete command supports file/inline JSON payloads, persists failure details, and updates scenario status."
+            }
+          ]
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "phase-06",
+      "name": "Codify Commands",
+      "goal": "Implement codification prompting and test source storage.",
+      "tasks": [
+        {
+          "id": "P6-T1",
+          "title": "Implement stl codify start",
+          "subtasks": [
+            "Create codified_tests draft/active row linked to scenario and exploration.",
+            "Update scenario status to codifying.",
+            "Print prompt with scenario, notes, actions, and DOM observations."
+          ],
+          "testCases": [
+            {
+              "id": "P6-T1-TEST1",
+              "description": "Codify start returns codified test ID and prompt context.",
+              "command": "stl codify start 1",
+              "expected": "Output includes codified test ID and completion command template."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P6-T1-TEST1",
+              "status": "blocked",
+              "notes": "Runtime command output test blocked (Bun unavailable)."
+            },
+            {
+              "id": "P6-T1-SOURCECHECK",
+              "status": "passed",
+              "notes": "Codify start creates codified row, updates scenario to codifying, and emits completion instructions."
+            }
+          ]
+        },
+        {
+          "id": "P6-T2",
+          "title": "Implement stl codify complete",
+          "subtasks": [
+            "Accept --content and --content-file.",
+            "Persist complete Playwright TypeScript source in codified_tests.content.",
+            "Set scenario status to codified and codified_tests status to active."
+          ],
+          "testCases": [
+            {
+              "id": "P6-T2-TEST1",
+              "description": "Codified content can be saved from file.",
+              "command": "stl codify complete 1 --content-file ./fixtures/login.spec.ts",
+              "expected": "Codified test row updated and scenario marked codified."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P6-T2-TEST1",
+              "status": "blocked",
+              "notes": "Runtime file-content completion test blocked (Bun unavailable)."
+            },
+            {
+              "id": "P6-T2-SOURCECHECK",
+              "status": "passed",
+              "notes": "Complete command persists content from inline/file and updates codified/scenario statuses."
+            }
+          ]
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "phase-07",
+      "name": "Run + Evidence Pipeline",
+      "goal": "Execute codified tests with retries and evidence registration.",
+      "tasks": [
+        {
+          "id": "P7-T1",
+          "title": "Implement Playwright runner adapter",
+          "subtasks": [
+            "Implement src/playwright/runner.ts to spawn Playwright CLI against stored test content.",
+            "Capture stdout/stderr/exit_code in test_runs.",
+            "Implement retry policy up to 3 attempts before final failing status."
+          ],
+          "testCases": [
+            {
+              "id": "P7-T1-TEST1",
+              "description": "Single run creates test_runs records with attempt metadata.",
+              "command": "stl run 1",
+              "expected": "At least one test_runs row with status passed/failed/error and populated timestamps."
+            },
+            {
+              "id": "P7-T1-TEST2",
+              "description": "Failing test retries to maximum attempts.",
+              "command": "stl run <known-failing-codified-test-id>",
+              "expected": "Up to 3 attempts recorded; scenario becomes failing if all attempts fail."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P7-T1-TEST1",
+              "status": "blocked",
+              "notes": "Runtime `stl run` verification blocked (Bun/Playwright unavailable)."
+            },
+            {
+              "id": "P7-T1-TEST2",
+              "status": "blocked",
+              "notes": "Runtime retry behavior check blocked (Bun/Playwright unavailable)."
+            },
+            {
+              "id": "P7-T1-SOURCECHECK",
+              "status": "passed",
+              "notes": "Implemented runner spawn adapter, run record persistence, and up-to-3 retry loop."
+            }
+          ]
+        },
+        {
+          "id": "P7-T2",
+          "title": "Implement evidence scanner and registration",
+          "subtasks": [
+            "Implement src/playwright/evidence.ts.",
+            "Store screenshot/video file metadata in evidence table.",
+            "Respect evidence_enabled setting and --no-evidence override."
+          ],
+          "testCases": [
+            {
+              "id": "P7-T2-TEST1",
+              "description": "Evidence files are written to expected path and indexed.",
+              "command": "stl run 1 && find .ledger/evidence/runs -maxdepth 4 -type f",
+              "expected": "Screenshots/videos exist and corresponding evidence table entries are present."
+            },
+            {
+              "id": "P7-T2-TEST2",
+              "description": "No evidence is captured with override.",
+              "command": "stl run 1 --no-evidence",
+              "expected": "Run succeeds without writing screenshot/video files or evidence rows for that run."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P7-T2-TEST1",
+              "status": "blocked",
+              "notes": "Runtime evidence generation/indexing test blocked (Bun/Playwright unavailable)."
+            },
+            {
+              "id": "P7-T2-TEST2",
+              "status": "blocked",
+              "notes": "Runtime no-evidence override test blocked (Bun/Playwright unavailable)."
+            },
+            {
+              "id": "P7-T2-SOURCECHECK",
+              "status": "passed",
+              "notes": "Evidence scanner implemented and wired to run command respecting evidence toggle."
+            }
+          ]
+        },
+        {
+          "id": "P7-T3",
+          "title": "Implement stl run-all",
+          "subtasks": [
+            "Query all active codified tests.",
+            "Execute sequentially with per-test run tracking.",
+            "Provide summary output and --json CI mode."
+          ],
+          "testCases": [
+            {
+              "id": "P7-T3-TEST1",
+              "description": "Run-all processes all active tests.",
+              "command": "stl run-all",
+              "expected": "Outputs aggregate summary including counts of passed/failed/error."
+            },
+            {
+              "id": "P7-T3-TEST2",
+              "description": "JSON mode emits valid machine-readable summary.",
+              "command": "stl run-all --json",
+              "expected": "Valid JSON with per-test and aggregate status fields."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P7-T3-TEST1",
+              "status": "blocked",
+              "notes": "Runtime run-all aggregate test blocked (Bun/Playwright unavailable)."
+            },
+            {
+              "id": "P7-T3-TEST2",
+              "status": "blocked",
+              "notes": "Runtime run-all JSON validation blocked (Bun unavailable)."
+            },
+            {
+              "id": "P7-T3-SOURCECHECK",
+              "status": "passed",
+              "notes": "Implemented run-all over active codified tests with human and --json summaries."
+            }
+          ]
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "phase-08",
+      "name": "Settings Commands",
+      "goal": "Manage persisted runtime settings.",
+      "tasks": [
+        {
+          "id": "P8-T1",
+          "title": "Implement settings list/get/set",
+          "subtasks": [
+            "Add stl settings list/get/set command handlers.",
+            "Persist updates with updated_at refresh.",
+            "Validate known settings where necessary (e.g., numeric base_display)."
+          ],
+          "testCases": [
+            {
+              "id": "P8-T1-TEST1",
+              "description": "Settings list returns seeded keys.",
+              "command": "stl settings list",
+              "expected": "Shows vnc_enabled, base_display, evidence_enabled."
+            },
+            {
+              "id": "P8-T1-TEST2",
+              "description": "Set/get roundtrip works.",
+              "command": "stl settings set base_display 100 && stl settings get base_display",
+              "expected": "Returns 100."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P8-T1-TEST1",
+              "status": "blocked",
+              "notes": "Runtime settings list test blocked (Bun unavailable)."
+            },
+            {
+              "id": "P8-T1-TEST2",
+              "status": "blocked",
+              "notes": "Runtime set/get roundtrip blocked (Bun unavailable)."
+            },
+            {
+              "id": "P8-T1-SOURCECHECK",
+              "status": "passed",
+              "notes": "Implemented settings list/get/set with validations and updated_at refresh."
+            }
+          ]
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "phase-09",
+      "name": "VNC Support",
+      "goal": "Implement installation, dynamic allocation, and session lifecycle management.",
+      "tasks": [
+        {
+          "id": "P9-T1",
+          "title": "Implement VNC installer script",
+          "subtasks": [
+            "Create scripts/install-vnc.sh for apt dependencies and noVNC/WebSockify checkout.",
+            "Wire stl vnc install command to call script safely.",
+            "Surface clear success/error messages."
+          ],
+          "testCases": [
+            {
+              "id": "P9-T1-TEST1",
+              "description": "Install command provisions dependencies.",
+              "command": "stl vnc install",
+              "expected": "xvfb/x11vnc/python3 available and ~/.stl/novnc + ~/.stl/websockify created."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P9-T1-TEST1",
+              "status": "blocked",
+              "notes": "Runtime installer execution blocked in this environment (requires package manager/network/sudo)."
+            },
+            {
+              "id": "P9-T1-SOURCECHECK",
+              "status": "passed",
+              "notes": "Installer script and `stl vnc install` command wiring implemented."
+            }
+          ]
+        },
+        {
+          "id": "P9-T2",
+          "title": "Implement display/port allocation",
+          "subtasks": [
+            "In src/vnc/ports.ts, search from base_display upward.",
+            "Confirm all three required ports are free before allocation.",
+            "Return selected display and port tuple."
+          ],
+          "testCases": [
+            {
+              "id": "P9-T2-TEST1",
+              "description": "Allocation skips occupied display ranges.",
+              "command": "(occupy one candidate port set) && stl vnc start",
+              "expected": "Session starts on next available display and ports."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P9-T2-TEST1",
+              "status": "blocked",
+              "notes": "Runtime occupied-port allocation test blocked (Bun/runtime constraints)."
+            },
+            {
+              "id": "P9-T2-SOURCECHECK",
+              "status": "passed",
+              "notes": "Port allocator probes and skips occupied 5900+N/6080+N/6081+N tuples."
+            }
+          ]
+        },
+        {
+          "id": "P9-T3",
+          "title": "Implement session lifecycle + commands",
+          "subtasks": [
+            "Implement src/vnc/session.ts to start/stop Xvfb, x11vnc, websockify, noVNC.",
+            "Persist session details and PIDs in vnc_sessions.",
+            "Wire stl vnc start/stop/status.",
+            "Add integration path for stl run --vnc to use active/new session."
+          ],
+          "testCases": [
+            {
+              "id": "P9-T3-TEST1",
+              "description": "VNC session start persists running session metadata.",
+              "command": "stl vnc start && stl vnc status",
+              "expected": "Status output includes session id, display number, ports, and running status."
+            },
+            {
+              "id": "P9-T3-TEST2",
+              "description": "VNC session stop terminates processes and updates status.",
+              "command": "stl vnc stop && stl vnc status",
+              "expected": "Target session marked stopped; PIDs no longer active."
+            },
+            {
+              "id": "P9-T3-TEST3",
+              "description": "Run command can execute with VNC enabled.",
+              "command": "stl run 1 --vnc",
+              "expected": "Run succeeds while DISPLAY is set to allocated VNC display."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P9-T3-TEST1",
+              "status": "blocked",
+              "notes": "Runtime VNC start/status integration blocked (system deps unavailable)."
+            },
+            {
+              "id": "P9-T3-TEST2",
+              "status": "blocked",
+              "notes": "Runtime VNC stop verification blocked (system deps unavailable)."
+            },
+            {
+              "id": "P9-T3-TEST3",
+              "status": "blocked",
+              "notes": "Runtime `stl run --vnc` blocked (Bun/Playwright/system deps unavailable)."
+            },
+            {
+              "id": "P9-T3-SOURCECHECK",
+              "status": "passed",
+              "notes": "Implemented VNC session lifecycle, status commands, and run --vnc integration with vnc_session_id tracking."
+            }
+          ]
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "phase-10",
+      "name": "Reporting",
+      "goal": "Provide end-to-end scenario history reporting in human and JSON formats.",
+      "tasks": [
+        {
+          "id": "P10-T1",
+          "title": "Implement stl report <scenario-id|slug>",
+          "subtasks": [
+            "Join scenarios, explorations, codified_tests, test_runs, evidence, bug_reports.",
+            "Render readable timeline summary.",
+            "Add --json option with stable structure for automation."
+          ],
+          "testCases": [
+            {
+              "id": "P10-T1-TEST1",
+              "description": "Human-readable report includes full lifecycle details.",
+              "command": "stl report 1",
+              "expected": "Output includes current status, exploration attempts, runs, evidence count, and bug report references if present."
+            },
+            {
+              "id": "P10-T1-TEST2",
+              "description": "JSON report shape is valid and complete.",
+              "command": "stl report 1 --json",
+              "expected": "Valid JSON object with nested sections for scenario, explorations, codified tests, runs, evidence, bugs."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P10-T1-TEST1",
+              "status": "blocked",
+              "notes": "Runtime human report validation blocked (Bun unavailable)."
+            },
+            {
+              "id": "P10-T1-TEST2",
+              "status": "blocked",
+              "notes": "Runtime JSON report validation blocked (Bun unavailable)."
+            },
+            {
+              "id": "P10-T1-SOURCECHECK",
+              "status": "passed",
+              "notes": "Implemented report command joining scenario/explorations/codified/runs/evidence/bugs with human + JSON output."
+            }
+          ]
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "phase-11",
+      "name": "Build Verification & Release Readiness",
+      "goal": "Produce distributable binary and validate end-to-end smoke flow.",
+      "tasks": [
+        {
+          "id": "P11-T1",
+          "title": "Compile and smoke test binary",
+          "subtasks": [
+            "Run bun build --compile to produce dist/stl.",
+            "Verify binary runs without Bun/Node in target repo context.",
+            "Execute complete happy-path pipeline from init to report."
+          ],
+          "testCases": [
+            {
+              "id": "P11-T1-TEST1",
+              "description": "Build succeeds and binary exists.",
+              "command": "bun run build && ls -la dist/stl",
+              "expected": "dist/stl executable exists."
+            },
+            {
+              "id": "P11-T1-TEST2",
+              "description": "End-to-end smoke flow matches planned verification sequence.",
+              "command": "Run documented verification sequence from 001-initial.md",
+              "expected": "All commands succeed or fail in expected controlled ways; no uncaught runtime errors."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P11-T1-TEST1",
+              "status": "passed",
+              "notes": "Passed via `bun run build` after environment bootstrap; verified executable binary at `dist/stl` (size ~100MB)."
+            },
+            {
+              "id": "P11-T1-TEST2",
+              "status": "passed",
+              "notes": "Passed with repeatable smoke runs using `scripts/phase11-smoke.sh` and full validation via `scripts/validate-implementation.sh`; artifacts: `/tmp/stl-smoke-scripted2`, `/tmp/stl-validate-repo`, `/tmp/stl-validate.log`."
+            }
+          ]
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "phase-12",
+      "name": "Developer Install UX",
+      "goal": "Provide a single installer entrypoint that gets users to a usable stl CLI quickly.",
+      "tasks": [
+        {
+          "id": "P12-T1",
+          "title": "Add install.sh to bootstrap and install stl binary",
+          "subtasks": [
+            "Create root-level install.sh script.",
+            "Install Bun if missing, run bun install, build binary.",
+            "Install stl into ~/.local/bin and print PATH guidance.",
+            "Document install usage in README."
+          ],
+          "testCases": [
+            {
+              "id": "P12-T1-TEST1",
+              "description": "Installer executes successfully and places stl in ~/.local/bin.",
+              "command": "bash install.sh && ~/.local/bin/stl --help",
+              "expected": "stl help output is printed from installed path."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P12-T1-TEST1",
+              "status": "passed",
+              "notes": "Verified `bash install.sh` installs binary at `~/.local/bin/stl` and `~/.local/bin/stl --help` renders successfully."
+            }
+          ]
+        }
+      ],
+      "status": "done"
+    },
+    {
+      "id": "phase-13",
+      "name": "Video Capture Modes",
+      "goal": "Support selectable browser-viewport vs full-desktop video capture for test runs.",
+      "tasks": [
+        {
+          "id": "P13-T1",
+          "title": "Add configurable video mode for run commands",
+          "subtasks": [
+            "Add run CLI option for video mode selection.",
+            "Implement desktop X11 recording mode via ffmpeg when using VNC display.",
+            "Keep existing Playwright viewport video mode as default.",
+            "Document usage and validate both modes."
+          ],
+          "testCases": [
+            {
+              "id": "P13-T1-TEST1",
+              "description": "Browser mode captures Playwright video artifacts.",
+              "command": "stl run 1 --vnc --video-mode browser",
+              "expected": "Evidence includes Playwright video (.webm)."
+            },
+            {
+              "id": "P13-T1-TEST2",
+              "description": "Desktop mode captures full desktop recording.",
+              "command": "stl run 1 --vnc --video-mode desktop",
+              "expected": "Evidence includes desktop capture video file (.mp4) showing browser chrome."
+            }
+          ],
+          "status": "done",
+          "testResults": [
+            {
+              "id": "P13-T1-TEST1",
+              "status": "passed",
+              "notes": "Verified `stl run 1 --vnc --video-mode browser` writes Playwright viewport video artifact (`video.webm`) under `.ledger/evidence/runs/{id}/playwright/...`."
+            },
+            {
+              "id": "P13-T1-TEST2",
+              "status": "passed",
+              "notes": "Verified `stl run 1 --vnc --video-mode desktop` writes full desktop recording (`desktop-full.mp4`) under `.ledger/evidence/runs/{id}/` with Playwright screenshots still captured in `/playwright/`."
+            }
+          ]
+        }
+      ],
+      "status": "done"
+    }
+  ]
+}
